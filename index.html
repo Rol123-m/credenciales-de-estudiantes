@@ -91,36 +91,45 @@
         // ==========================================
         // CONFIGURACIÓN - SOLO CAMBIA ESTA LÍNEA
         // ==========================================
-        const API_URL = "https://script.google.com/macros/s/AKfycbytKwXy-dp5QrbEeu_JokPG2RJKxzImwF2BZAmdzG4R7pNIrPwfWAicBNBof-0VzzRHUg/exec"; // <--- PEGA AQUÍ TU URL
+        const API_URL = "https://script.google.com/macros/s/AKfycbytKwXy-dp5QrbEeu_JokPG2RJKxzImwF2BZAmdzG4R7pNIrPwfWAicBNBof-0VzzRHUg/exec"; // <--- PEGA TU URL
 
-        // ==========================================
-        // LÓGICA DE LA APLICACIÓN
-        // ==========================================
         let allStudents = [];
 
-        // Cargar datos al iniciar la página
-        document.addEventListener('DOMContentLoaded', loadData);
-
-        async function loadData() {
+        // Cargar datos por JSONP
+        function loadDataJSONP() {
             const listContainer = document.getElementById('students-list');
             listContainer.innerHTML = '<div class="loading">Cargando datos...</div>';
-            try {
-                const response = await fetch(API_URL);
-                if (!response.ok) throw new Error("Error de red");
-                const data = await response.json();
 
-                if (data.error) {
-                    listContainer.innerHTML = `<div class="no-results">Error: ${data.error}</div>`;
-                    return;
+            const callbackName = 'gsCallback_' + Date.now();
+
+            // Esta función será llamada por el script que devuelve Google
+            window[callbackName] = function(data) {
+                try {
+                    if (data.error) {
+                        listContainer.innerHTML = `<div class="no-results">Error: ${data.error}</div>`;
+                    } else {
+                        allStudents = data;
+                        renderStudents(allStudents);
+                    }
+                } catch (err) {
+                    listContainer.innerHTML = `<div class="no-results">Error procesando datos.</div>`;
+                    console.error(err);
                 }
+                // Limpiar
+                delete window[callbackName];
+                if (scriptElement && scriptElement.parentNode) {
+                    scriptElement.parentNode.removeChild(scriptElement);
+                }
+            };
 
-                allStudents = data;
-                renderStudents(allStudents);
-
-            } catch (error) {
-                listContainer.innerHTML = `<div class="no-results">Error al cargar datos. Verifica la URL de la API y las cabeceras CORS.</div>`;
-                console.error(error);
-            }
+            const scriptElement = document.createElement('script');
+            scriptElement.src = API_URL + '?callback=' + callbackName;
+            scriptElement.onerror = function() {
+                listContainer.innerHTML = `<div class="no-results">No se pudo conectar con el servidor. Verifica la URL o el acceso de la implementación.</div>`;
+                delete window[callbackName];
+                if (scriptElement.parentNode) scriptElement.parentNode.removeChild(scriptElement);
+            };
+            document.body.appendChild(scriptElement);
         }
 
         function renderStudents(students) {
@@ -198,6 +207,9 @@
                 console.error(err);
             });
         }
+
+        // Iniciar carga
+        document.addEventListener('DOMContentLoaded', loadDataJSONP);
     </script>
 </body>
 </html>
