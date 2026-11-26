@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credenciales - Seminario</title>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --text: #202124;
+            --text-muted: #5f6368;
+            --border: #dadce0;
+            --success: #0f9d58;
+            --whatsapp: #25D366;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container { width: 100%; max-width: 900px; }
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { font-size: 1.8rem; margin-bottom: 8px; }
+        .header p { color: var(--text-muted); }
+
+        /* Login Overlay */
+        #login-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 1000;
+        }
+        .login-box {
+            background: var(--card-bg); padding: 40px; border-radius: 12px;
+            text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            width: 90%; max-width: 400px;
+        }
+        .login-box h2 { margin-bottom: 20px; }
+        .login-box input {
+            width: 100%; padding: 12px; margin-bottom: 16px;
+            border: 1px solid var(--border); border-radius: 8px; font-size: 1rem;
+        }
+        .login-box button {
+            width: 100%; padding: 12px; background: var(--primary); color: white;
+            border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;
+            font-weight: 600;
+        }
+        .login-box .error { color: #d93025; margin-top: 12px; font-size: 0.9rem; display: none; }
+
+        /* App Content */
+        #app-content { display: none; }
+
+        .search-box {
+            width: 100%; padding: 14px 20px; font-size: 1rem;
+            border: 1px solid var(--border); border-radius: 50px;
+            margin-bottom: 24px; outline: none; transition: box-shadow 0.2s;
+        }
+        .search-box:focus { box-shadow: 0 0 0 3px rgba(26,115,232,0.2); border-color: var(--primary); }
+
+        .student-card {
+            background: var(--card-bg); border-radius: 12px; padding: 20px;
+            margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border-left: 5px solid var(--primary);
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            gap: 16px;
+        }
+        .student-info { flex: 1; min-width: 200px; }
+        .student-info h3 { margin-bottom: 4px; font-size: 1.1rem; }
+        .student-info .group { color: var(--text-muted); font-size: 0.9rem; }
+        .credentials {
+            background: #f1f3f4; padding: 10px 16px; border-radius: 8px;
+            font-family: 'Courier New', monospace; font-size: 0.95rem;
+            margin: 8px 0; display: inline-block;
+        }
+        .credentials span { display: block; }
+        .credentials strong { color: var(--text-muted); font-family: 'Segoe UI', sans-serif; font-weight: normal; }
+
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+        .btn {
+            padding: 10px 18px; border: none; border-radius: 8px;
+            font-size: 0.9rem; cursor: pointer; font-weight: 600;
+            display: inline-flex; align-items: center; gap: 6px;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.85; }
+        .btn-copy { background: var(--primary); color: white; }
+        .btn-wa { background: var(--whatsapp); color: white; }
+
+        .loading { text-align: center; padding: 40px; color: var(--text-muted); }
+        .no-results { text-align: center; padding: 40px; color: var(--text-muted); }
+        
+        .status-active { color: var(--success); font-weight: 600; font-size: 0.85rem; }
+        .status-inactive { color: #d93025; font-weight: 600; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN OVERLAY -->
+    <div id="login-overlay">
+        <div class="login-box">
+            <h2>🔒 Acceso Restringido</h2>
+            <input type="password" id="password-input" placeholder="Introduce la clave de acceso">
+            <button onclick="checkPassword()">Entrar</button>
+            <p class="error" id="login-error">Clave incorrecta. Intenta de nuevo.</p>
+        </div>
+    </div>
+
+    <!-- APP CONTENT -->
+    <div class="container" id="app-content">
+        <div class="header">
+            <h1>Credenciales de Estudiantes</h1>
+            <p>Seminario Teológico Bautista</p>
+        </div>
+
+        <input type="text" id="search-input" class="search-box" placeholder="🔍 Buscar por nombre, grupo o usuario...">
+
+        <div id="students-list" class="loading">Cargando datos...</div>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN - SOLO CAMBIA ESTA LÍNEA
+        // ==========================================
+        const API_URL = "https://script.google.com/macros/s/AKfycbyI_wHnzg5V_aSLwdnM3KP6ydMdESJ-u4kxE89Jp4PZltciZ0Jr9V0HyYFJnTnmjjVx1Q/exec"; // <--- PEGA AQUÍ LA URL DEL PASO 5
+
+        // ==========================================
+        // LÓGICA DE LA APLICACIÓN
+        // ==========================================
+        let allStudents = [];
+        let claveIngresada = "";
+
+        // Permitir Enter en el login
+        document.getElementById('password-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') checkPassword();
+        });
+
+        // 1. Verificar clave (la validación real la hace Apps Script)
+        function checkPassword() {
+            claveIngresada = document.getElementById('password-input').value.trim();
+            if (!claveIngresada) {
+                document.getElementById('login-error').style.display = 'block';
+                return;
+            }
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('app-content').style.display = 'block';
+            loadData();
+        }
+
+        // 2. Cargar datos desde Google Apps Script enviando la clave
+        async function loadData() {
+            const listContainer = document.getElementById('students-list');
+            listContainer.innerHTML = '<div class="loading">Cargando datos...</div>';
+            try {
+                const urlConClave = API_URL + '?clave=' + encodeURIComponent(claveIngresada);
+                const response = await fetch(urlConClave);
+                if (!response.ok) throw new Error("Error de red");
+                const data = await response.json();
+
+                if (data.error) {
+                    listContainer.innerHTML = `<div class="no-results">Error: ${data.error}</div>`;
+                    // Si la clave es incorrecta, volver al login
+                    if (data.error.toLowerCase().includes("clave")) {
+                        setTimeout(() => {
+                            document.getElementById('login-overlay').style.display = 'flex';
+                            document.getElementById('app-content').style.display = 'none';
+                            document.getElementById('login-error').style.display = 'block';
+                            document.getElementById('password-input').value = '';
+                        }, 1500);
+                    }
+                    return;
+                }
+
+                allStudents = data;
+                renderStudents(allStudents);
+
+            } catch (error) {
+                listContainer.innerHTML = `<div class="no-results">Error al cargar datos. Verifica la URL de la API.</div>`;
+                console.error(error);
+            }
+        }
+
+        // 3. Renderizar las tarjetas
+        function renderStudents(students) {
+            const listContainer = document.getElementById('students-list');
+            
+            if (students.length === 0) {
+                listContainer.innerHTML = '<div class="no-results">No se encontraron estudiantes.</div>';
+                return;
+            }
+
+            listContainer.innerHTML = students.map(student => {
+                const isActive = (student.Estado || '').toLowerCase() === 'activo';
+                const statusClass = isActive ? 'status-active' : 'status-inactive';
+                const statusText = student.Estado || 'Desconocido';
+
+                const welcomeMessage = `¡Hola ${student.Nombre}! 👋\n\nBienvenido al Seminario Teológico Bautista. Aquí tienes tus credenciales de acceso a la plataforma de aulas:\n\n👤 Usuario: ${student.Usuario}\n🔑 Contraseña: ${student.Contraseña}\n\n¡Que Dios te bendiga en tus estudios!`;
+
+                const encodedMessage = encodeURIComponent(welcomeMessage);
+                
+                let waLink = "";
+                if (student.Telefono && student.Telefono.trim() !== "") {
+                    let phone = student.Telefono.replace(/[\s\-()]/g, '');
+                    if (!phone.startsWith('+') && !phone.startsWith('53')) {
+                        phone = '+53' + phone;
+                    } else if (!phone.startsWith('+')) {
+                        phone = '+' + phone;
+                    }
+                    waLink = `https://wa.me/${phone}?text=${encodedMessage}`;
+                }
+
+                return `
+                    <div class="student-card">
+                        <div class="student-info">
+                            <h3>${student.Nombre}</h3>
+                            <p class="group">${student.Grupo} <span class="${statusClass}">(${statusText})</span></p>
+                            <div class="credentials">
+                                <span><strong>Usuario:</strong> ${student.Usuario}</span>
+                                <span><strong>Contraseña:</strong> ${student.Contraseña}</span>
+                            </div>
+                        </div>
+                        <div class="actions">
+                            <button class="btn btn-copy" onclick="copyCredentials('${student.Nombre.replace(/'/g, "\\'")}', '${student.Usuario.replace(/'/g, "\\'")}', '${student.Contraseña.replace(/'/g, "\\'")}')">
+                                📋 Copiar Mensaje
+                            </button>
+                            ${waLink ? `<a href="${waLink}" target="_blank" class="btn btn-wa">💬 Enviar WhatsApp</a>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 4. Buscador en tiempo real
+        document.getElementById('search-input').addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase().trim();
+            if (!query) {
+                renderStudents(allStudents);
+                return;
+            }
+            const filtered = allStudents.filter(student => 
+                (student.Nombre || '').toLowerCase().includes(query) ||
+                (student.Grupo || '').toLowerCase().includes(query) ||
+                (student.Usuario || '').toLowerCase().includes(query)
+            );
+            renderStudents(filtered);
+        });
+
+        // 5. Función para copiar el mensaje de bienvenida
+        function copyCredentials(nombre, usuario, contrasena) {
+            const message = `¡Hola ${nombre}! 👋\n\nBienvenido al Seminario Teológico Bautista. Aquí tienes tus credenciales de acceso a la plataforma de aulas:\n\n👤 Usuario: ${usuario}\n🔑 Contraseña: ${contrasena}\n\n¡Que Dios te bendiga en tus estudios!`;
+            
+            navigator.clipboard.writeText(message).then(() => {
+                const btn = event.target;
+                const originalText = btn.innerHTML;
+                btn.innerHTML = "✅ ¡Copiado!";
+                setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+            }).catch(err => {
+                alert("No se pudo copiar automáticamente. Por favor, selecciona el texto manualmente.");
+                console.error(err);
+            });
+        }
+    </script>
+</body>
+</html>
